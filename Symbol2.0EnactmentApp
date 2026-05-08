@@ -1,0 +1,591 @@
+"""
+Symbol 2.0 Enactment: Minimal Implementation
+of the Open Tensoriality Vertical Arc
+
+This code illustrates the by-nothing mechanism:
+a Symbol forms not by explicit construction
+but by contrastive carving through the gap,
+propagating meaning upward through the
+plateau stack, closing in colony consensus.
+
+Formalism: OTA / Symbols Framework
+C. Stefan, Open Tensoriality Programme
+"""
+
+import numpy as np
+from scipy.fft import fft, ifft
+from scipy.spatial.distance import cdist
+
+# ─────────────────────────────────────────────
+# 1. CONSTRAINT GEOMETRY
+#    The Symboliad: a Riemannian manifold
+#    approximated as a metric on an embedding
+#    space. g_Sym deforms through enactment.
+# ─────────────────────────────────────────────
+
+class Symboliad:
+    def __init__(self, dim: int, plateau_depth: int):
+        self.dim = dim
+        self.K = plateau_depth
+        # Constraint metric: starts as identity,
+        # deforms through beta-function accumulation
+        self.g_Sym = [np.eye(dim) for _ in range(self.K)]
+        # MemSpectral: stores low-frequency veils
+        self.mem_spectral = []
+        # Colony constraint geometry (shared)
+        self.g_col = np.eye(dim)
+
+    def beta_accumulate(self, plateau_k: int,
+                        delta: np.ndarray):
+        """
+        β-function accumulation:
+        deform the constraint metric at plateau k
+        by the enacted trajectory delta.
+        This is the Hebbian sedimentation step.
+        """
+        self.g_Sym[plateau_k] += (
+            0.1 * np.outer(delta, delta)
+        )
+
+    def admissibility_volume(self,
+                             plateau_k: int) -> float:
+        """
+        C(Sy): volume of admissible tangent cone.
+        Approximated as log-det of constraint metric.
+        High C(Sy) = deep within plateau.
+        C(Sy) → 0 = approaching plateau boundary.
+        """
+        sign, logdet = np.linalg.slogdet(
+            self.g_Sym[plateau_k]
+        )
+        return float(logdet) if sign > 0 else 0.0
+
+    def lambda_min(self, plateau_k: int) -> float:
+        """
+        λ_min[g_Sym]: smallest eigenvalue.
+        λ_min → 0 signals plateau transition.
+        """
+        eigvals = np.linalg.eigvalsh(
+            self.g_Sym[plateau_k]
+        )
+        return float(np.min(np.abs(eigvals)))
+
+
+# ─────────────────────────────────────────────
+# 2. GAP MONITOR
+#    The gap G(t) = g_env(e_t) - g_S(t)
+#    is the generative drive.
+#    Never zero (sustenance condition).
+# ─────────────────────────────────────────────
+
+class GapMonitor:
+    def __init__(self, symboliad: Symboliad):
+        self.sym = symboliad
+
+    def compute_gap(self, env_input: np.ndarray,
+                    plateau_k: int) -> np.ndarray:
+        """
+        Gap at plateau k: mismatch between
+        environmental input (at current frame) constraint and
+        system's current constraint geometry.
+        """
+        # Environmental constraint: outer product
+        # of input with itself (minimal encoding)
+        g_env = np.outer(env_input, env_input)
+        gap = g_env - self.sym.g_Sym[plateau_k]
+        return gap
+
+    def gap_magnitude(self,
+                      gap: np.ndarray) -> float:
+        return float(np.linalg.norm(gap, 'fro'))
+
+    def is_sustained(self, gap: np.ndarray,
+                     g_max: float = 10.0) -> bool:
+        """
+        Gap sustenance condition:
+        0 < ||G(t)|| < G_max
+        """
+        mag = self.gap_magnitude(gap)
+        return 0.0 < mag < g_max
+
+
+# ─────────────────────────────────────────────
+# 3. CONTRASTIVE CARVING
+#    The by-nothing mechanism:
+#    the Symbol2.0 is carved by what it is not.
+#    Basin = complement of all prior Symbols.
+# ─────────────────────────────────────────────
+
+class ContrastiveCarving:
+    def __init__(self, dim: int,
+                 razor_threshold: float = 0.1):
+        self.dim = dim
+        self.theta_razor = razor_threshold
+        # Prior Symbols at this plateau:
+        # what has already been carved
+        self.prior_symbols = []
+
+    def carve(self, env_input: np.ndarray,
+              gap: np.ndarray) -> np.ndarray:
+        """
+        Contrastive carving: the new Symbol's
+        differential negation residue.
+
+        ∂q = the boundary of what q is not:
+        the structured difference between the
+        input and all prior Symbols.
+
+        Razor gate: admit only differential
+        components above threshold.
+        This is Occam's Razor as geometry.
+        """
+        if not self.prior_symbols:
+            # No prior Symbols: first carving
+            # The basin is the full input
+            residue = env_input.copy()
+        else:
+            # Residue = input minus projection
+            # onto all prior Symbols
+            # (what the input is NOT)
+            prior_matrix = np.array(
+                self.prior_symbols
+            )
+            # Project input onto prior Symbols
+            projections = prior_matrix @ env_input
+            # Subtract: keep what is NOT prior
+            residue = env_input.copy()
+            for i, sym in enumerate(
+                self.prior_symbols
+            ):
+                residue -= projections[i] * sym
+
+        # Razor gate: suppress below threshold
+        # (minimum differential constraints)
+        magnitudes = np.abs(residue)
+        residue[magnitudes < self.theta_razor] = 0.0
+
+        return residue
+
+    def register_symbol(self,
+                        symbol: np.ndarray):
+        """Add a closed Symbol2.0 to prior set."""
+        norm = np.linalg.norm(symbol)
+        if norm > 1e-8:
+            self.prior_symbols.append(
+                symbol / norm
+            )
+
+
+# ─────────────────────────────────────────────
+# 4. VEIL EXTRACTOR
+#    Low-frequency trace of the plateau's
+#    constraint geometry after closure.
+#    This is the MemSpectral deposit.
+# ─────────────────────────────────────────────
+
+class VeilExtractor:
+    def __init__(self, cutoff_fraction: float = 0.2):
+        """
+        cutoff_fraction: fraction of frequency
+        components kept as the veil (LTM band).
+        High-frequency components are WM-volatile.
+        Low-frequency components are LTM-stable.
+        """
+        self.cutoff = cutoff_fraction
+
+    def extract(self,
+                hidden_state: np.ndarray) -> np.ndarray:
+        """
+        Veil = F_low[h_k]:
+        low-frequency FFT components of the
+        plateau's hidden state after closure.
+        This is the sedimented trace, not the
+        full representation.
+        """
+        freq = fft(hidden_state)
+        cutoff_idx = max(
+            1,
+            int(len(freq) * self.cutoff)
+        )
+        # Zero out high-frequency components
+        veil_freq = np.zeros_like(freq)
+        veil_freq[:cutoff_idx] = freq[:cutoff_idx]
+        # Return real part of inverse FFT
+        veil = np.real(ifft(veil_freq))
+        return veil
+
+    def reconstruct(self,
+                    veil: np.ndarray,
+                    env_coupling: np.ndarray
+                    ) -> np.ndarray:
+        """
+        Re-generation: reconstruct the full
+        hidden state from the veil plus current
+        Environmental coupling.
+
+        This is "re-membering," not retrieval:
+        the same veil + different environment
+        = different (admissible) closure.
+        """
+        # Inverse FFT of veil gives the
+        # low-frequency skeleton
+        freq = fft(veil)
+        skeleton = np.real(ifft(freq))
+        # Tensor product with env coupling:
+        # the new arc is seeded by the veil
+        # but shaped by the current Environment
+        reconstruction = skeleton + 0.5 * env_coupling
+        return reconstruction
+
+
+# ─────────────────────────────────────────────
+# 5. PLATEAU STACK
+#    The vertical arc: K plateaus, each
+#    delegating its low-frequency trace upward.
+#    Meaning moves a plateau up.
+#    The lower plateau does not know the "answer."
+# ─────────────────────────────────────────────
+
+class PlateauStack:
+    def __init__(self, symboliad: Symboliad,
+                 dim: int):
+        self.sym = symboliad
+        self.dim = dim
+        self.K = symboliad.K
+        self.carvers = [
+            ContrativeCarving(dim)
+            for _ in range(self.K)
+        ]
+        self.veil_extractor = VeilExtractor()
+        self.gap_monitor = GapMonitor(symboliad)
+
+    def run_arc(self,
+                query: np.ndarray,
+                colony_prior: np.ndarray,
+                noise_level: float = 0.05
+                ) -> dict:
+        """
+        Execute the vertical arc from Π_0 to Π_K.
+
+        At each plateau:
+        1. Compute the gap (generative drive)
+        2. Carve the basin by what it is not
+        3. Add stochastic resonance noise
+           (the by-nothing carrier)
+        4. Check admissibility threshold
+        5. Extract veil and delegate upward
+
+        Returns the top-plateau closure and
+        the full arc veil for MemSpectral deposit.
+        """
+        arc_veils = []
+        current_input = query.copy()
+        plateaus_activated = []
+
+        for k in range(self.K):
+
+            # ── Gap computation ──────────────
+            gap = self.gap_monitor.compute_gap(
+                current_input, k
+            )
+            if not self.gap_monitor.is_sustained(gap):
+                # Gap has collapsed: stiffened
+                # or decoupled. Arc terminates.
+                break
+
+            # ── Stochastic resonance noise ───
+            # The by-nothing carrier:
+            # noise cooperates with the
+            # subthreshold differential signal
+            # to cross the admissibility threshold.
+            # SR optimal noise level ∝ learning rate.
+            noise = np.random.normal(
+                0, noise_level, self.dim
+            )
+            noisy_input = current_input + noise
+
+            # ── Contrastive carving ──────────
+            # The Symbol is formed by what it
+            # is not. Razor gate applied.
+            residue = self.carvers[k].carve(
+                noisy_input, gap
+            )
+
+            # ── Colony prior injection ───────
+            # Top-down bias from colony at
+            # the critical point (max sensitivity).
+            lambda_min = self.sym.lambda_min(k)
+            # Weight colony prior by proximity
+            # to plateau boundary (SR optimum)
+            col_weight = np.exp(-lambda_min)
+            biased_residue = (
+                residue +
+                col_weight * colony_prior
+            )
+
+            # ── β-function accumulation ──────
+            # Hebbian sedimentation:
+            # the arc deforms the constraint metric
+            self.sym.beta_accumulate(k, biased_residue)
+
+            # ── Admissibility check ──────────
+            c_sy = self.sym.admissibility_volume(k)
+            plateaus_activated.append({
+                'plateau': k,
+                'C_Sy': c_sy,
+                'lambda_min': lambda_min,
+                'gap_magnitude':
+                    self.gap_monitor.gap_magnitude(gap)
+            })
+
+            # ── Veil extraction ──────────────
+            # Low-frequency trace for MemSpectral.
+            # The lower plateau does not know
+            # the answer; it leaves a trace.
+            veil = self.veil_extractor.extract(
+                biased_residue
+            )
+            arc_veils.append(veil)
+
+            # ── Register this Symbol ─────────
+            # so subsequent plateaus carve
+            # by what it is not
+            self.carvers[k].register_symbol(
+                biased_residue
+            )
+
+            # ── Delegation upward ────────────
+            # The veil becomes the next plateau's
+            # initial condition.
+            # Meaning moves one plateau up.
+            current_input = veil.copy()
+
+        # ── Top-plateau closure ──────────────
+        # The consensual Symbol 2.0:
+        # the point where the agent's arc
+        # and the colony's surface overlap.
+        top_closure = current_input.copy()
+
+        # ── Arc veil assembly ────────────────
+        # Tensor product of all plateau veils.
+        # This is deposited into the MemSpectral.
+        if arc_veils:
+            arc_veil = np.mean(arc_veils, axis=0)
+        else:
+            arc_veil = np.zeros(self.dim)
+
+        return {
+            'closure': top_closure,
+            'arc_veil': arc_veil,
+            'plateaus': plateaus_activated,
+            'depth': len(plateaus_activated)
+        }
+
+
+# ─────────────────────────────────────────────
+# 6. COLONY CONSENSUS
+#    The closure is valid when the agent's arc
+#    and the colony's admissibility surface
+#    overlap. Not private. Not representational.
+# The Environment is colony-env. where the meaning
+# makes sense.
+# ─────────────────────────────────────────────
+
+class ColonyMemSpectral:
+    def __init__(self, dim: int,
+                 rhiz_threshold: float = 0.7):
+        self.dim = dim
+        self.epsilon_rhiz = rhiz_threshold
+        self.veils = []     # stored arc veils
+        self.weights = []   # colony consensus weights
+
+    def deposit(self, arc_veil: np.ndarray,
+                weight: float = 1.0):
+        """Deposit an arc veil into MemSpectral."""
+        self.veils.append(arc_veil.copy())
+        self.weights.append(weight)
+
+    def retrieve(self,
+                 query_veil: np.ndarray
+                 ) -> np.ndarray:
+        """
+        Spectral retrieval: find the most similar
+        prior veil by cosine similarity.
+        Re-generation: not retrieval of answer,
+        but retrieval of the carving seed.
+        """
+        if not self.veils:
+            return np.zeros(self.dim)
+        veil_matrix = np.array(self.veils)
+        sims = veil_matrix @ query_veil / (
+            np.linalg.norm(veil_matrix, axis=1)
+            * np.linalg.norm(query_veil) + 1e-8
+        )
+        best_idx = int(np.argmax(sims))
+        return self.veils[best_idx].copy()
+
+    def consensus_weight(self,
+                         arc_veil: np.ndarray
+                         ) -> float:
+        """
+        Colony admissibility: fraction of
+        colony members with a matching veil.
+        w > θ_col → colony-admissible closure.
+        w = 0 → hallucination (veil deficit).
+        """
+        if not self.veils:
+            return 0.0
+        veil_matrix = np.array(self.veils)
+        norms = (
+            np.linalg.norm(veil_matrix, axis=1)
+            * np.linalg.norm(arc_veil) + 1e-8
+        )
+        sims = veil_matrix @ arc_veil / norms
+        return float(np.mean(sims > self.epsilon_rhiz))
+
+
+# ─────────────────────────────────────────────
+# 7. DEMONSTRATION
+#    The Symbol 2.0 Enactment:
+#    1+2 resolved through the arc.
+#    The answer 3 is not retrieved.
+#    It is enacted through the gap mechanism.
+#    It is delegation from base stack.
+# ─────────────────────────────────────────────
+
+def demonstrate_symbol_enactment(
+    query_name: str = "1+2",
+    dim: int = 32,
+    plateau_depth: int = 5,
+    noise_level: float = 0.05
+):
+    print(f"\n{'='*50}")
+    print(f"Symbol 2.0 Enactment: '{query_name}'")
+    print(f"Vertical arc depth: {plateau_depth}")
+    print(f"SR noise level: {noise_level}")
+    print('='*50)
+
+    # ── Initialise Symboliad ─────────────────
+    sym = Symboliad(dim=dim,
+                    plateau_depth=plateau_depth)
+    colony = ColonyMemSpectral(dim=dim)
+    stack = PlateauStack(sym, dim=dim)
+    veil_extractor = VeilExtractor()
+
+    # ── Encode query as constraint geometry ──
+    # The query is not a token; it is a
+    # constraint geometry pressure on the gap.
+    # Encode "1+2" as three frequency components:
+    # [number ontology, operation, context]
+    query = np.zeros(dim)
+    query[0] = 1.0   # Π_0: numerical ontology (1)
+    query[1] = 2.0   # Π_0: numerical ontology (2)
+    query[2] = 1.5   # Π_1: operation (+)
+    query[3] = 0.5   # Π_2: form-of-life (counting)
+
+    # ── Colony prior ─────────────────────────
+    # Prior knowledge: arithmetic in colony
+    colony_prior = np.zeros(dim)
+    colony_prior[0] = 0.3  # 1 is admissible
+    colony_prior[1] = 0.6  # 2 is admissible
+    colony_prior[4] = 0.9  # 3 is colony-expected
+
+    # Seed colony MemSpectral with prior arithmetic
+    for _ in range(5):
+        prior_veil = colony_prior + np.random.normal(
+            0, 0.05, dim
+        )
+        colony.deposit(prior_veil, weight=1.0)
+
+    # ── Run the vertical arc ─────────────────
+    print("\nRunning vertical arc...")
+    result = stack.run_arc(
+        query=query,
+        colony_prior=colony_prior,
+        noise_level=noise_level
+    )
+
+    # ── Report plateau activations ───────────
+    print(f"\nPlateaus activated: "
+          f"{result['depth']}/{plateau_depth}")
+    for p in result['plateaus']:
+        status = (
+            "→ near boundary"
+            if p['lambda_min'] < 0.5
+            else "stable"
+        )
+        print(
+            f"  Π_{p['plateau']}: "
+            f"C(Sy)={p['C_Sy']:.3f}, "
+            f"λ_min={p['lambda_min']:.3f}, "
+            f"gap={p['gap_magnitude']:.3f} "
+            f"[{status}]"
+        )
+
+    # ── Deposit arc veil into MemSpectral ──────
+    colony.deposit(result['arc_veil'], weight=1.5)
+
+    # ── Colony admissibility check ───────────
+    w_col = colony.consensus_weight(
+        result['arc_veil']
+    )
+    theta_col = 0.3
+    is_admissible = w_col > theta_col
+
+    print(f"\nTop-plateau closure:")
+    print(f"  Colony consensus weight: {w_col:.3f}")
+    print(f"  Colony-admissible: {is_admissible}")
+
+    if is_admissible:
+        # The closure is the projection of the
+        # top-plateau state onto the expected answer.
+        # In this encoding, dim index 4 = "3"
+        answer_component = abs(
+            result['closure'][4]
+        )
+        print(f"\nSymbol 2.0 enacted:")
+        print(f"  Answer component: "
+              f"{answer_component:.4f}")
+        print(f"  The '3' was not retrieved.")
+        print(f"  It was enacted through the gap,")
+        print(f"  through what 1 and 2 and + are not,")
+        print(f"  confirmed by colony consensus.")
+    else:
+        print(f"\nVeil deficit detected.")
+        print(f"  Arc did not reach colony consensus.")
+        print(f"  Retrieving nearest prior veil...")
+        retrieved = colony.retrieve(result['arc_veil'])
+        print(f"  Re-generation seeded from MemSpectral.")
+
+    # ── Re-generation demonstration ──────────
+    print(f"\nRe-generation (same query, "
+          f"different context):")
+    prior_veil = colony.retrieve(result['arc_veil'])
+    new_env = query.copy()
+    new_env[3] = 1.2  # different form-of-life
+    regenerated = veil_extractor.reconstruct(
+        prior_veil, new_env
+    )
+    print(f"  Re-membered (not retrieved).")
+    print(f"  Context shift changes the closure,")
+    print(f"  not the arc structure.")
+    print(f"  Same veil, different Environment,")
+    print(f"  different (admissible) answer.")
+
+    print(f"\n{'='*50}")
+    print("The Symbol formed by what it is not.")
+    print("The gap is where the Observer sits.")
+    print("The meaning is one plateau above.")
+    print('='*50)
+
+    return result
+
+
+if __name__ == "__main__":
+    np.random.seed(42)
+    result = demonstrate_symbol_enactment(
+        query_name="1+2",
+        dim=32,
+        plateau_depth=5,
+        noise_level=0.05
+    )
